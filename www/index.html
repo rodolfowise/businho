@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#1565C0">
+  <meta name="description" content="Linhas de ônibus entre dois endereços em São Paulo">
+  <link rel="manifest" href="/manifest.json">
+  <title>Businho</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --azul:      #1565C0;
+      --azul-esc:  #0D47A1;
+      --azul-cl:   #E3F2FD;
+      --verde:     #2E7D32;
+      --laranja:   #E65100;
+      --cinza-bg:  #F5F5F5;
+      --cinza-bd:  #E0E0E0;
+      --texto:     #212121;
+      --texto-sec: #616161;
+      --branco:    #FFFFFF;
+      --sombra:    0 2px 8px rgba(0,0,0,.12);
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--cinza-bg);
+      color: var(--texto);
+      min-height: 100vh;
+    }
+
+    /* ── Cabeçalho ── */
+    header {
+      background: var(--azul);
+      color: var(--branco);
+      padding: 16px 20px 14px;
+      position: sticky; top: 0; z-index: 10;
+      box-shadow: var(--sombra);
+    }
+    header h1 { font-size: 1.25rem; font-weight: 600; letter-spacing: .3px; }
+    header p  { font-size: .8rem; opacity: .85; margin-top: 2px; }
+
+    /* ── Formulário ── */
+    .form-card {
+      background: var(--branco);
+      margin: 16px 16px 12px;
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: var(--sombra);
+    }
+    .field { margin-bottom: 12px; }
+    .field label {
+      display: block;
+      font-size: .75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .5px;
+      color: var(--texto-sec);
+      margin-bottom: 5px;
+    }
+    .field label span { font-size: 1rem; margin-right: 5px; }
+    .field input {
+      width: 100%;
+      padding: 11px 13px;
+      border: 1.5px solid var(--cinza-bd);
+      border-radius: 8px;
+      font-size: 1rem;
+      color: var(--texto);
+      outline: none;
+      transition: border-color .2s;
+    }
+    .field input:focus { border-color: var(--azul); }
+
+    .raio-row {
+      display: flex; align-items: center; gap: 10px;
+      margin-bottom: 14px;
+    }
+    .raio-row label { font-size: .85rem; color: var(--texto-sec); white-space: nowrap; }
+    .raio-row input[type=range] { flex: 1; accent-color: var(--azul); }
+    .raio-val { font-size: .85rem; font-weight: 600; color: var(--azul); min-width: 44px; }
+
+    .btn-buscar {
+      width: 100%;
+      padding: 13px;
+      background: var(--azul);
+      color: var(--branco);
+      border: none; border-radius: 8px;
+      font-size: 1.05rem; font-weight: 600;
+      cursor: pointer;
+      transition: background .2s;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .btn-buscar:hover   { background: var(--azul-esc); }
+    .btn-buscar:disabled{ background: #90CAF9; cursor: not-allowed; }
+
+    /* ── Estado de carregamento / erro ── */
+    .status {
+      text-align: center;
+      padding: 24px 16px;
+      color: var(--texto-sec);
+      font-size: .95rem;
+    }
+    .spinner {
+      width: 36px; height: 36px;
+      border: 4px solid var(--azul-cl);
+      border-top-color: var(--azul);
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+      margin: 0 auto 12px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .erro {
+      background: #FFEBEE;
+      border-left: 4px solid #C62828;
+      border-radius: 8px;
+      padding: 12px 16px;
+      margin: 0 16px;
+      font-size: .9rem;
+      color: #B71C1C;
+    }
+
+    /* ── Geo-info ── */
+    .geo-info {
+      margin: 0 16px 10px;
+      font-size: .78rem;
+      color: var(--texto-sec);
+      line-height: 1.5;
+    }
+    .geo-info strong { color: var(--texto); }
+
+    /* ── Parada card ── */
+    .parada-card {
+      background: var(--branco);
+      margin: 0 16px 14px;
+      border-radius: 12px;
+      box-shadow: var(--sombra);
+      overflow: hidden;
+    }
+    .parada-header {
+      background: var(--azul-cl);
+      padding: 10px 14px;
+      display: flex; justify-content: space-between; align-items: flex-start;
+    }
+    .parada-nome { font-weight: 700; font-size: .95rem; color: var(--azul-esc); }
+    .parada-dist {
+      font-size: .78rem; font-weight: 600;
+      color: var(--texto-sec);
+      white-space: nowrap; margin-left: 8px; padding-top: 2px;
+    }
+
+    /* ── Linha row ── */
+    .linha-row {
+      border-top: 1px solid var(--cinza-bd);
+      padding: 11px 14px;
+    }
+    .linha-top {
+      display: flex; align-items: baseline; gap: 8px; margin-bottom: 5px;
+    }
+    .linha-num {
+      font-weight: 700; font-size: 1rem;
+      background: var(--azul);
+      color: var(--branco);
+      padding: 2px 8px;
+      border-radius: 5px;
+      white-space: nowrap;
+    }
+    .linha-sentido {
+      font-size: .88rem; color: var(--texto);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .linha-sentido::before { content: "→ "; font-weight: 700; color: var(--azul); }
+
+    .linha-desembarque {
+      font-size: .82rem; color: var(--texto-sec); margin-bottom: 6px;
+    }
+    .linha-desembarque strong { color: var(--texto); }
+
+    .linha-stats {
+      display: flex; gap: 10px; flex-wrap: wrap;
+    }
+    .stat {
+      display: flex; flex-direction: column; align-items: center;
+      background: var(--cinza-bg);
+      border-radius: 7px;
+      padding: 5px 10px;
+      min-width: 64px;
+    }
+    .stat-val { font-size: .95rem; font-weight: 700; color: var(--texto); }
+    .stat-label { font-size: .68rem; color: var(--texto-sec); margin-top: 1px; }
+
+    .stat.destaque .stat-val { color: var(--verde); }
+    .stat.destaque { background: #E8F5E9; }
+
+    /* ── Sem resultados ── */
+    .aviso {
+      background: #FFF8E1;
+      border-left: 4px solid #F9A825;
+      border-radius: 8px;
+      padding: 12px 16px;
+      margin: 0 16px;
+      font-size: .9rem;
+      color: #5D4037;
+    }
+
+    /* ── Footer ── */
+    footer {
+      text-align: center;
+      padding: 20px 16px 32px;
+      font-size: .75rem;
+      color: var(--texto-sec);
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🚌 Businho</h1>
+  <p>Linhas entre dois endereços · dados GTFS SPTrans</p>
+</header>
+
+<main>
+  <div class="form-card">
+    <div class="field">
+      <label><span>📍</span>Endereço de partida</label>
+      <input id="partida" type="text" placeholder="Ex: Av. Paulista, 1000"
+             autocomplete="street-address" enterkeyhint="next">
+    </div>
+    <div class="field">
+      <label><span>🏁</span>Endereço de chegada</label>
+      <input id="chegada" type="text" placeholder="Ex: R. Augusta, 500"
+             autocomplete="off" enterkeyhint="search">
+    </div>
+    <div class="raio-row">
+      <label>Raio de busca:</label>
+      <input id="raio" type="range" min="50" max="500" step="50" value="150"
+             oninput="document.getElementById('raio-val').textContent=this.value+'m'">
+      <span class="raio-val" id="raio-val">150m</span>
+    </div>
+    <button class="btn-buscar" id="btn" onclick="buscar()">
+      <span>🔍</span> Buscar linhas
+    </button>
+  </div>
+
+  <div id="resultado"></div>
+</main>
+
+<footer>Velocidades assumidas: ônibus 30 km/h · a pé 3 km/h</footer>
+
+<script>
+  // Permite submeter com Enter nos inputs
+  document.getElementById("chegada").addEventListener("keydown", e => {
+    if (e.key === "Enter") buscar();
+  });
+
+  function fmtDist(m) {
+    return m < 1000 ? `${m} m` : `${(m/1000).toFixed(1)} km`;
+  }
+  function fmtTempo(min) {
+    if (min < 60) return `${min} min`;
+    const h = Math.floor(min/60), m = min % 60;
+    return m ? `${h}h ${String(m).padStart(2,"0")}min` : `${h}h`;
+  }
+
+  async function buscar() {
+    const partida = document.getElementById("partida").value.trim();
+    const chegada = document.getElementById("chegada").value.trim();
+    const raio    = parseFloat(document.getElementById("raio").value);
+    const btn     = document.getElementById("btn");
+    const res     = document.getElementById("resultado");
+
+    if (!partida || !chegada) {
+      res.innerHTML = `<div class="erro">⚠️ Preencha os dois endereços.</div>`;
+      return;
+    }
+
+    btn.disabled = true;
+    res.innerHTML = `<div class="status"><div class="spinner"></div>Buscando linhas…</div>`;
+
+    try {
+      const resp = await fetch("/api/buscar", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({partida, chegada, raio})
+      });
+
+      if (!resp.ok) {
+        const err = await resp.json().catch(() => ({}));
+        throw new Error(err.detail || `Erro ${resp.status}`);
+      }
+
+      const data = await resp.json();
+      renderResultado(data);
+    } catch(e) {
+      res.innerHTML = `<div class="erro">❌ ${e.message}</div>`;
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function renderResultado(data) {
+    const res = document.getElementById("resultado");
+    let html = "";
+
+    // Endereços reconhecidos
+    html += `<div class="geo-info">
+      <strong>Partida:</strong> ${data.partida.display_name}<br>
+      <strong>Chegada:</strong> ${data.chegada.display_name}
+    </div>`;
+
+    if (data.aviso) {
+      html += `<div class="aviso">⚠️ ${data.aviso}</div>`;
+      res.innerHTML = html;
+      return;
+    }
+
+    if (!data.paradas || data.paradas.length === 0) {
+      html += `<div class="aviso">Nenhuma linha com percurso válido encontrada.</div>`;
+      res.innerHTML = html;
+      return;
+    }
+
+    for (const parada of data.paradas) {
+      html += `
+        <div class="parada-card">
+          <div class="parada-header">
+            <div>
+              <div class="parada-nome">${parada.nome}</div>
+              <div style="font-size:.75rem;color:#1565C0;margin-top:2px">ID ${parada.stop_id}</div>
+            </div>
+            <div class="parada-dist">${fmtDist(parada.distancia_m)} da partida</div>
+          </div>`;
+
+      for (const l of parada.linhas) {
+        html += `
+          <div class="linha-row">
+            <div class="linha-top">
+              <span class="linha-num">${l.linha}</span>
+              <span class="linha-sentido">${l.sentido}</span>
+            </div>
+            <div class="linha-desembarque">
+              Desembarque: <strong>${l.desembarque}</strong>
+            </div>
+            <div class="linha-stats">
+              <div class="stat">
+                <span class="stat-val">${fmtDist(l.percurso_m)}</span>
+                <span class="stat-label">percurso</span>
+              </div>
+              <div class="stat">
+                <span class="stat-val">${fmtDist(l.dist_ape_m)}</span>
+                <span class="stat-label">a pé</span>
+              </div>
+              <div class="stat destaque">
+                <span class="stat-val">⏱ ${fmtTempo(l.tempo_min)}</span>
+                <span class="stat-label">tempo total</span>
+              </div>
+            </div>
+          </div>`;
+      }
+      html += `</div>`;  // fecha parada-card
+    }
+
+    res.innerHTML = html;
+    // Rola suavemente para os resultados
+    res.scrollIntoView({behavior: "smooth", block: "start"});
+  }
+</script>
+
+<!-- Registro do Service Worker para instalação como PWA -->
+<script>
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  }
+</script>
+
+</body>
+</html>
